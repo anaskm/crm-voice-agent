@@ -7,6 +7,8 @@
   // Files here (the technical notes PDF) are served by Cloudflare directly, without waking the container.
   // Every other path goes to the Worker and on to the container.
   "assets": { "directory": "./worker/public" },
+  // Keeps every request in the dashboard's Logs tab for a few days, to see who used the demo and when.
+  "observability": { "enabled": true },
   "containers": [
     {
       "class_name": "App",
