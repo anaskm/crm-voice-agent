@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRM Voice Agent</title>
+  <style>
+    :root {
+      --coral-50: #FAECE7; --coral-100: #F5C4B3; --coral-200: #F0997B;
+      --coral-400: #D85A30; --coral-600: #993C1D; --coral-800: #712B13;
+      --ink: #1d2430; --muted: #5b6472; --line: #e3e5e9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; overflow: hidden; font: 14px/1.5 system-ui, sans-serif; color: var(--ink); background: #f4f5f7; }
+
+    #screen { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #f4f5f7; }
+    #empty { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; }
+    #empty[hidden] { display: none; }
+    #empty strong { display: block; color: var(--ink); font-size: 18px; font-weight: 500; margin-bottom: 4px; }
+
+    /* Conversation card. Collapsed: the last two exchanges on white glass whose top fades into the CRM.
+       Expanded: the whole transcript on a taller, solid card. */
+    #convo { position: fixed; right: 24px; bottom: 100px; width: min(360px, calc(100vw - 48px)); border-radius: 18px; }
+    #convo:has(#captions:empty) { display: none; }
+    #convo::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+      background: rgba(255, 255, 255, .45); border: 0.5px solid rgba(255, 255, 255, .5);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      /* Eased fade: one linear ramp leaves a visible band where it starts. */
+      --fade: linear-gradient(to top, #000 0%, #000 40%, rgba(0, 0, 0, .82) 52%, rgba(0, 0, 0, .58) 64%,
+        rgba(0, 0, 0, .34) 76%, rgba(0, 0, 0, .14) 88%, transparent 100%);
+      -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+    #captions { position: relative; margin: 0; padding: 56px 14px 12px; list-style: none; display: flex; flex-direction: column;
+      align-items: flex-end; gap: 6px; font-size: 13px; }
+    #captions li { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 100%;
+      animation: rise .3s ease-out; }
+    #captions .text { border-radius: 10px; padding: 6px 12px; }
+    #captions .who { display: none; font-size: 11px; color: var(--muted); padding: 0 4px; }
+    #captions .agent .who { color: var(--coral-600); }
+    #captions .error .who { color: #A32D2D; }
+    #captions .user .text { background: #fff; color: #444; }
+    #captions .agent .text { background: var(--coral-50); color: var(--coral-800); }
+    #captions .error .text { background: #FCEBEB; color: #791F1F; }
+    /* Three dots while the user's words are being transcribed. */
+    #captions .typing .text { display: flex; gap: 4px; align-items: center; height: 31px; box-sizing: border-box; }
+    #captions .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing 1.2s ease-in-out infinite; }
+    #captions .typing i:nth-child(2) { animation-delay: .15s; }
+    #captions .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes typing { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+    #convo:not(.expanded) #captions .user:not(.typing) .text::before { content: "You: "; }
+    #convo:not(.expanded) #captions li:nth-last-child(n+5) { display: none; }
+    #convo:not(.expanded) #captions li:nth-last-child(n+3) { opacity: .7; }
+
+    #expand { position: absolute; z-index: 1; top: 14px; right: 14px; font: inherit; font-size: 12px; height: 28px; padding: 0 12px;
+      border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer;
+      opacity: 0; transition: opacity .2s ease; }
+    #convo:hover #expand, #expand:focus-visible { opacity: 1; }
+    #convo:not(:hover) #expand:not(:focus-visible) { pointer-events: none; }
+    .convo-head { display: none; }
+
+    /* Full transcript: the same glass card, near-solid and without the fade, taller and scrollable. */
+    #convo.expanded { height: min(60vh, 520px); display: flex; flex-direction: column; }
+    #convo.expanded::before { background: rgba(255, 255, 255, .92); border-color: rgba(29, 36, 48, .08);
+      box-shadow: 0 10px 30px rgba(29, 36, 48, .12); -webkit-mask-image: none; mask-image: none; }
+    #convo.expanded #expand { display: none; }
+    #convo.expanded .convo-head { position: relative; display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 12px 4px 16px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    #convo.expanded #captions { flex: 1; overflow-y: auto; padding-top: 8px; gap: 10px; }
+    #convo.expanded #captions .who { display: block; }
+    #convo.expanded #captions .user .text { border: 1px solid var(--line); }
+    #minimize { width: 28px; height: 28px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+      background: #fff; border: 1px solid var(--line); color: var(--ink); }
+    #minimize:hover { border-color: #c9ccd2; }
+    #minimize svg { width: 16px; height: 16px; }
+    #expand:focus-visible, #minimize:focus-visible { outline: 3px solid var(--coral-200); outline-offset: 2px; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+    /* Pause and mute slide out to the left of the bubble while a conversation runs. */
+    #controls { position: fixed; right: 104px; bottom: 34px; display: flex; gap: 8px;
+      opacity: 0; transform: translateX(24px); transition: opacity .3s ease, transform .3s ease; pointer-events: none; }
+    #controls.open { opacity: 1; transform: none; pointer-events: auto; }
+    .ctl { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+      background: rgba(255, 255, 255, .9); border: 1px solid var(--line); color: var(--ink); }
+    .ctl:hover { background: #fff; border-color: #c9ccd2; }
+    .ctl svg { width: 18px; height: 18px; }
+    .ctl[aria-pressed="true"] { background: var(--coral-50); border-color: var(--coral-200); color: var(--coral-800); }
+    .ctl:focus-visible, #bubble:focus-visible { outline: 3px solid var(--coral-200); outline-offset: 2px; }
+
+    #bubble { position: fixed; right: 28px; bottom: 28px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%;
+      background: transparent; cursor: pointer; display: grid; place-items: center; }
+    #bubble i { position: relative; width: 24px; height: 24px; color: var(--coral-50); }
+    /* While a conversation runs, hovering the bubble turns it into the end button. */
+    #end-icon { display: none; }
+    /* The icons swap on hover; if they took the click, swapping under the pointer would lose it. */
+    #bubble i, #orb { pointer-events: none; }
+    #bubble:not([data-state="idle"]):is(:hover, :focus-visible) #icon { display: none; }
+    #bubble:not([data-state="idle"]):is(:hover, :focus-visible) #end-icon { display: block; }
+    /* The orb (viewBox 240, ball radius 82) is drawn larger than the button so the ball fills it and its glow spills out. */
+    #orb { position: absolute; width: 94px; height: 94px; left: -15px; top: -15px; overflow: visible; }
+    #hint { position: fixed; right: 104px; bottom: 46px; font-size: 12px; color: var(--muted); }
+
+    @media (prefers-reduced-motion: reduce) { #captions li, #captions .typing i { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="empty"><div><strong>CRM Voice Agent</strong>Tap the mic button at the bottom right to start talking. The live CRM view appears here.<br>If the server was asleep, the first start can take up to 30 seconds while it wakes up.</div></div>
+  <iframe id="screen" title="Live view of the CRM browser" hidden></iframe>
+
+  <section id="convo" aria-label="Conversation">
+    <div class="convo-head">
+      <span>Transcript</span>
+      <button id="minimize" type="button" aria-label="Minimize transcript"></button>
+    </div>
+    <button id="expand" type="button" aria-expanded="false">View full transcript</button>
+    <ul id="captions" aria-live="polite"></ul>
+  </section>
+
+  <div id="controls" inert>
+    <button id="pause" class="ctl" type="button" aria-pressed="false" aria-label="Pause"></button>
+    <button id="mute" class="ctl" type="button" aria-pressed="false" aria-label="Mute microphone"></button>
+  </div>
+
+  <div id="hint">Tap to talk</div>
+  <button id="bubble" type="button" data-state="idle" aria-label="Start talking">
+    <svg id="orb" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="vo-clip"><circle cx="120" cy="120" r="82"/></clipPath><radialGradient id="vo-base" cx="35%" cy="25%" r="90%"><stop stop-color="#ffc4a0"/><stop offset=".5" stop-color="#ec6544"/><stop offset="1" stop-color="#80332e"/></radialGradient><radialGradient id="vo-light"><stop stop-color="#fff3d8"/><stop offset=".4" stop-color="#ffc09a"/><stop offset="1" stop-color="#ff9b70" stop-opacity="0"/></radialGradient><filter id="vo-fluid" x="-40%" y="-40%" width="180%" height="180%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="2" seed="7" result="n"/><feDisplacementMap id="vo-dist" in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="4"/></filter><filter id="vo-glow"><feGaussianBlur stdDeviation="14"/></filter></defs><g id="vo-group"><circle id="vo-halo" cx="120" cy="120" r="87" fill="#ec6544" opacity=".24" filter="url(#vo-glow)"/><circle cx="120" cy="120" r="82" fill="url(#vo-base)"/><g clip-path="url(#vo-clip)"><g filter="url(#vo-fluid)"><path id="vo-liquid1" fill="#96333a" opacity=".85" d="M-20 100 C50 20 120 190 260 80 L260 260 L-20 260Z"/><path id="vo-liquid2" fill="#ff956e" d="M-20 170 C70 60 150 240 260 120 L260 260 L-20 260Z"/><ellipse id="vo-highlight" cx="85" cy="85" rx="76" ry="50" fill="url(#vo-light)"/><ellipse id="vo-highlight2" cx="165" cy="155" rx="60" ry="40" fill="url(#vo-light)" opacity=".6"/></g><circle id="vo-shade" cx="120" cy="120" r="82" fill="#20151a" opacity=".025"/></g></g></svg>
+    <i id="icon" aria-hidden="true"></i>
+    <i id="end-icon" aria-hidden="true"></i>
+  </button>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

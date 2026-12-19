@@ -1,9 +1,11 @@
 # Dependencies
 node_modules/
 
+# Wrangler's local cache
+.wrangler/
 
-# Build output
-public/
+# Private, unversioned files
+local/
 
 # Env
 .env
