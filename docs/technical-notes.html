@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Voice Agent: Technical Notes</title>
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #5f6368;
+    --line: #e3e3e6;
+    --soft: #f6f5f3;
+    --accent: #993C1D;
+    --accent-soft: #f7ebe6;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #fff;
+    font: 10.5pt/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 32px 64px; }
+  @media print { main { max-width: none; padding: 0; } }
+
+  header { border-bottom: 2px solid var(--accent); padding-bottom: 18px; margin-bottom: 28px; }
+  .kicker { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 8.5pt; }
+  h1 { font-size: 24pt; line-height: 1.15; margin: 6px 0 8px; letter-spacing: -.01em; }
+  .lede { color: var(--muted); font-size: 11.5pt; margin: 0; max-width: 62ch; }
+  .meta { margin-top: 14px; color: var(--muted); font-size: 9pt; }
+
+  h2 {
+    font-size: 14pt; margin: 34px 0 10px; padding-top: 4px;
+    break-after: avoid; page-break-after: avoid;
+  }
+  h2 .num { color: var(--accent); margin-right: 8px; font-variant-numeric: tabular-nums; }
+  h3 { font-size: 11pt; margin: 20px 0 6px; break-after: avoid; page-break-after: avoid; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 12px; padding-left: 20px; }
+  li { margin: 3px 0; }
+  code { font-family: var(--mono); font-size: 9pt; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 9.5pt; break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--ink); padding: 6px 8px; }
+  td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  td:first-child { white-space: nowrap; }
+
+  .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 12px 0 16px; border-radius: 0 4px 4px 0; break-inside: avoid; }
+  .callout p:last-child { margin: 0; }
+
+  figure { margin: 12px 0 18px; break-inside: avoid; page-break-inside: avoid; }
+  figcaption { color: var(--muted); font-size: 8.5pt; margin-top: 6px; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps li { counter-increment: step; position: relative; padding-left: 30px; margin: 7px 0; }
+  .steps li::before {
+    content: counter(step); position: absolute; left: 0; top: 1px;
+    width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff;
+    font-size: 8.5pt; font-weight: 600; display: grid; place-items: center;
+  }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .two > div { break-inside: avoid; }
+  section { break-inside: auto; }
+  .pb { break-before: page; page-break-before: always; }
+  @media screen { .pb { break-before: auto; } }
+  @media print { h2 { margin-top: 24px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">Technical notes</div>
+  <h1>CRM Voice Agent</h1>
+  <p class="lede">A voice assistant that operates a CRM in a real browser while the user watches. The user talks; the agent answers out loud and works the CRM: it opens forms, types, picks accounts and saves contacts.</p>
+</header>
+
+<section>
+  <h2><span class="num">1</span>Overview</h2>
+  <p>The page shows a voice button with a transcript, and a live view of a Chromium window running on the server. The agent is a speech-to-speech model (OpenAI Realtime). It never sees pixels: it works through <strong>tools</strong>, small Playwright routines that each do one CRM action and return what the screen now shows as JSON.</p>
+  <p>This is a demo build. The task required the existing public CRM demo at the URL provided, so the agent works against that shared instance rather than a CRM of its own. Several choices below follow from that.</p>
+  <p>The demo focuses on the CRM's <strong>Contacts</strong> section: creating a contact is the main workflow, and the agent can also open, edit, duplicate and remove contacts, link accounts, and give a guided walkaround of the Contacts page.</p>
+  <div class="callout"><p><strong>Try it:</strong> open <a href="https://espo-voice-agent.akm-6f4.workers.dev/">espo-voice-agent.akm-6f4.workers.dev</a> in Chrome, tap the mic button and say "Add a new contact: Maria Gonzalez, she works at Intelacard." Interrupt it with a correction, or ask for a walkaround of the Contacts page.</p></div>
+</section>
+
+<section>
+  <h2><span class="num">2</span>Stack</h2>
+  <table>
+    <colgroup><col style="width:22%"><col style="width:40%"><col></colgroup>
+    <thead><tr><th>Layer</th><th>Technology</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>Server</td><td>Node.js, TypeScript (<code>tsx</code>), <code>ws</code></td><td>Conversation, tools, proxy</td></tr>
+      <tr><td>Voice</td><td>OpenAI Realtime API, <code>gpt-realtime-2.1</code></td><td>Speech in/out, turn detection, tool calls</td></tr>
+      <tr><td>Browser control</td><td>Playwright, headed Chromium (kiosk)</td><td>Reads and operates the CRM</td></tr>
+      <tr><td>Live view</td><td>Xvfb, x11vnc, noVNC</td><td>Streams the browser into the page</td></tr>
+      <tr><td>Front end</td><td>Plain HTML/JS, Web Audio worklets</td><td>Mic, playback, transcript</td></tr>
+      <tr><td>Hosting</td><td>Docker; Cloudflare Workers + Containers</td><td>Local run and public URL, same image</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2><span class="num">3</span>Architecture</h2>
+  <figure>
+    <svg viewBox="0 0 760 300" width="100%" role="img" aria-label="Architecture diagram">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#5f6368"/>
+        </marker>
+      </defs>
+      <!-- Browser -->
+      <rect x="10" y="20" width="170" height="250" rx="8" fill="#f6f5f3" stroke="#d6d4d0"/>
+      <text x="95" y="44" text-anchor="middle" font-size="12" font-weight="600" fill="#1d1d1f">User's browser</text>
+      <rect x="25" y="60" width="140" height="70" rx="6" fill="#fff" stroke="#d6d4d0"/>
+      <text x="95" y="86" text-anchor="middle" font-size="11" fill="#1d1d1f">Voice bubble</text>
+      <text x="95" y="102" text-anchor="middle" font-size="9.5" fill="#5f6368">mic · speaker</text>
+      <text x="95" y="116" text-anchor="middle" font-size="9.5" fill="#5f6368">transcript</text>
+      <rect x="25" y="150" width="140" height="100" rx="6" fill="#fff" stroke="#d6d4d0"/>
+      <text x="95" y="190" text-anchor="middle" font-size="11" fill="#1d1d1f">Live view</text>
+      <text x="95" y="206" text-anchor="middle" font-size="9.5" fill="#5f6368">noVNC iframe</text>
+
+      <!-- Container -->
+      <rect x="230" y="10" width="360" height="280" rx="10" fill="none" stroke="#993C1D" stroke-dasharray="5 4"/>
+      <text x="410" y="30" text-anchor="middle" font-size="10" fill="#993C1D" font-weight="600">Container (Docker / Cloudflare)</text>
+
+      <rect x="250" y="45" width="150" height="110" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <text x="325" y="68" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d1d1f">server.ts</text>
+      <text x="325" y="86" text-anchor="middle" font-size="9.5" fill="#5f6368">/voice WebSocket</text>
+      <text x="325" y="101" text-anchor="middle" font-size="9.5" fill="#5f6368">static page</text>
+      <text x="325" y="116" text-anchor="middle" font-size="9.5" fill="#5f6368">/vnc/* proxy</text>
+      <text x="325" y="131" text-anchor="middle" font-size="9.5" fill="#5f6368">one port: 3000</text>
+
+      <rect x="430" y="45" width="145" height="50" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <text x="502" y="66" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">voice/openai.ts</text>
+      <text x="502" y="82" text-anchor="middle" font-size="9.5" fill="#5f6368">VoiceProvider</text>
+
+      <rect x="430" y="110" width="145" height="50" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <text x="502" y="131" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">agent.ts</text>
+      <text x="502" y="147" text-anchor="middle" font-size="9.5" fill="#5f6368">instructions · tools</text>
+
+      <rect x="430" y="175" width="145" height="50" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <text x="502" y="196" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">crm.ts</text>
+      <text x="502" y="212" text-anchor="middle" font-size="9.5" fill="#5f6368">Playwright actions</text>
+
+      <rect x="250" y="175" width="150" height="100" rx="6" fill="#f6f5f3" stroke="#d6d4d0"/>
+      <text x="325" y="197" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">Chromium (kiosk)</text>
+      <text x="325" y="214" text-anchor="middle" font-size="9.5" fill="#5f6368">on Xvfb :99</text>
+      <text x="325" y="236" text-anchor="middle" font-size="9.5" fill="#5f6368">x11vnc → websockify</text>
+      <text x="325" y="251" text-anchor="middle" font-size="9.5" fill="#5f6368">noVNC on :6080</text>
+
+      <!-- External -->
+      <rect x="625" y="40" width="125" height="60" rx="8" fill="#f6f5f3" stroke="#d6d4d0"/>
+      <text x="687" y="65" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">OpenAI</text>
+      <text x="687" y="81" text-anchor="middle" font-size="9.5" fill="#5f6368">Realtime API</text>
+      <rect x="625" y="200" width="125" height="60" rx="8" fill="#f6f5f3" stroke="#d6d4d0"/>
+      <text x="687" y="225" text-anchor="middle" font-size="11" font-weight="600" fill="#1d1d1f">CRM</text>
+      <text x="687" y="241" text-anchor="middle" font-size="9.5" fill="#5f6368">public demo</text>
+
+      <!-- Arrows -->
+      <line x1="165" y1="95" x2="248" y2="95" stroke="#5f6368" marker-end="url(#a)" marker-start="url(#a)"/>
+      <text x="206" y="88" text-anchor="middle" font-size="8.5" fill="#5f6368">PCM + JSON</text>
+      <line x1="165" y1="215" x2="248" y2="215" stroke="#5f6368" marker-start="url(#a)"/>
+      <text x="206" y="208" text-anchor="middle" font-size="8.5" fill="#5f6368">VNC</text>
+      <line x1="400" y1="70" x2="428" y2="70" stroke="#5f6368" marker-end="url(#a)" marker-start="url(#a)"/>
+      <line x1="400" y1="135" x2="428" y2="135" stroke="#5f6368" marker-end="url(#a)"/>
+      <line x1="502" y1="160" x2="502" y2="173" stroke="#5f6368" marker-end="url(#a)"/>
+      <line x1="430" y1="200" x2="402" y2="200" stroke="#5f6368" marker-end="url(#a)"/>
+      <line x1="325" y1="155" x2="325" y2="173" stroke="#5f6368" marker-end="url(#a)"/>
+      <line x1="575" y1="70" x2="623" y2="70" stroke="#5f6368" marker-end="url(#a)" marker-start="url(#a)"/>
+      <line x1="400" y1="255" x2="623" y2="235" stroke="#5f6368" marker-end="url(#a)"/>
+    </svg>
+    <figcaption>One container holds the server, the CRM browser and the live view.</figcaption>
+  </figure>
+  <ul>
+    <li><code>server.ts</code>: one conversation at a time over the <code>/voice</code> WebSocket; also proxies the live view, so everything uses one port.</li>
+    <li><code>voice/openai.ts</code>: the OpenAI adapter behind a <code>VoiceProvider</code> interface. Another provider, such as Gemini Live, can be added as one new adapter file plus one line in <code>voice/index.ts</code>, then picked with <code>VOICE_PROVIDER</code>. Nothing else changes.</li>
+    <li><code>agent.ts</code>: instructions and tools. <code>crm.ts</code>: every Playwright action on the CRM.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="num">4</span>How the agent reads the interface</h2>
+  <p>Through the DOM, not screenshots. Each tool returns a short JSON view of the screen, and that is all the agent knows:</p>
+  <ul>
+    <li><strong>Lists:</strong> rows as column → text, plus whether more rows exist.</li>
+    <li><strong>Form:</strong> first name, last name, email, phone and account, read from the inputs.</li>
+    <li><strong>Contact page, tabs, dialogs:</strong> the record's fields, panel titles and text, dialog content.</li>
+  </ul>
+  <p>Reads are made reliable in three ways:</p>
+  <ul>
+    <li>Selectors use the CRM's stable <code>data-name</code> and <code>data-action</code> attributes.</li>
+    <li>After a search, the code waits for the CRM's API response before reading, never for a fixed time.</li>
+    <li>Results carry explicit statuses: <code>saved</code>, <code>not_valid</code>, <code>possible_duplicate</code>, <code>no_match</code>, <code>multiple_matches</code>. After Save, it reports whichever appears first: the saved page, a duplicate warning or a validation error.</li>
+  </ul>
+  <p>The agent may only state what a tool returned. Because the user can also edit the form by hand, it re-reads the form before saving.</p>
+</section>
+
+<section>
+  <h2><span class="num">5</span>How the agent interacts with the interface</h2>
+  <ol class="steps">
+    <li>The user speaks; the model detects the end of the turn.</li>
+    <li>The model answers with speech and/or a tool call, for example "Opening the form." plus <code>open_new_contact_form</code>.</li>
+    <li>The server runs the tool in the browser. Actions are queued and run one at a time.</li>
+    <li>The result, or the error, goes back to the model, which speaks the outcome or takes the next step.</li>
+  </ol>
+  <table>
+    <colgroup><col style="width:22%"><col></colgroup>
+    <thead><tr><th>Area</th><th>Tools</th></tr></thead>
+    <tbody>
+      <tr><td>Navigate</td><td><code>open_list</code>, <code>open_contact</code>, <code>get_screen</code></td></tr>
+      <tr><td>Create</td><td><code>open_new_contact_form</code>, <code>fill_contact_fields</code>, <code>read_form</code>, <code>save_contact</code>, <code>answer_duplicate_warning</code></td></tr>
+      <tr><td>Account</td><td><code>set_account</code>, <code>browse_accounts</code>, <code>pick_account</code>, <code>close_account_list</code></td></tr>
+      <tr><td>Contact page</td><td><code>contact_action</code> (edit, duplicate, view dialogs), <code>switch_tab</code>, <code>close_dialog</code>, <code>cancel_edit</code>, <code>remove_contact</code></td></tr>
+      <tr><td>Guided tour</td><td><code>point_to</code>: outlines one part of the Contacts list and explains it</td></tr>
+    </tbody>
+  </table>
+  <h3>Safety</h3>
+  <ul>
+    <li>Tools check their preconditions and throw a clear message (e.g. no form is open); the agent explains and recovers.</li>
+    <li>Unclear matches come back as a list for the agent to ask about, never a guess.</li>
+    <li>Save and remove need the user's yes in their latest turn; remove is confirmed as irreversible first.</li>
+  </ul>
+  <h3>Walkaround</h3>
+  <p>First-time visitors are offered a short tour of the Contacts page; returning visitors get it only if they ask. The agent shows six parts in order (menu, search, list, row actions, show more, create button), one per turn: it outlines the part in coral, explains it in a sentence or two, then moves on by itself after a short pause. The user can interrupt with a question at any time. The tour ends by offering to create a contact.</p>
+  <h3>Visible actions</h3>
+  <p>Playwright doesn't move the real cursor, so the page draws its own pointer. It glides to each target in a slight arc, clicks, then fades out. Typing goes key by key at a human pace, so viewers can follow every step.</p>
+</section>
+
+<section>
+  <h2><span class="num">6</span>Page design</h2>
+  <ul>
+    <li>The live CRM view fills the window. Everything else sits in the bottom-right corner, so the CRM is never covered.</li>
+    <li>Only the controls a conversation needs: one voice button to start and end, plus pause and mute, which appear only during a conversation. Its animation shows whether the agent is listening, speaking or working.</li>
+    <li>The transcript is a small card above the button that shows only the last two exchanges. It can be minimized, or expanded to the full conversation.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="num">7</span>Voice</h2>
+  <ul>
+    <li>16-bit PCM at 24 kHz both ways over one WebSocket; JSON messages for everything else.</li>
+    <li><strong>Model:</strong> <code>gpt-realtime-2.1</code> (set with <code>OPENAI_REALTIME_MODEL</code>); the user's speech is transcribed with <code>gpt-transcribe</code> for the on-screen transcript.</li>
+    <li><strong>Turn detection:</strong> <code>semantic_vad</code> with <code>eagerness: low</code>, so a pause mid-sentence doesn't end the turn. <code>interrupt_response: true</code> lets the user cut in. <code>create_response: false</code>: the server starts each reply itself, so two replies never overlap.</li>
+    <li><strong>Interruptions:</strong> when the user speaks, playback stops at once, and the model is told how much of its reply was actually heard.</li>
+    <li><strong>Timing:</strong> the agent greets only once the CRM is on screen. After 20 minutes without activity the conversation ends, which lets the container sleep.</li>
+    <li><strong>Auto-pause to save LLM cost:</strong> if the user leaves it unattended, the agent checks in after 15 s and pauses after 30 s. No new audio is sent to the model while paused, reducing inference costs. Play resumes.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="num">8</span>Deployment</h2>
+  <ul>
+    <li><strong>Local:</strong> <code>docker compose up --build</code>, settings in <code>.env</code>.</li>
+    <li><strong>Cloudflare:</strong> <code>npm run deploy</code> builds the same image into a Container behind a Worker; secrets via <code>wrangler secret bulk .env</code>. The container sleeps 5 minutes after the last connection.</li>
+    <li><strong>Hosted demo:</strong> <a href="https://espo-voice-agent.akm-6f4.workers.dev/">espo-voice-agent.akm-6f4.workers.dev</a>, available until 31 January 2027.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="num">9</span>Limitations</h2>
+  <p>Most of these come from building a demo against the provided CRM demo URL.</p>
+  <ul>
+    <li>One conversation at a time, because there is one CRM browser.</li>
+    <li>The CRM demo is shared and public, and is reset from time to time.</li>
+    <li>Account search matches the start of the name, as the CRM's own autocomplete does.</li>
+    <li>On Cloudflare, the first conversation after a cold start waits while Chromium starts.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

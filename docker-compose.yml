@@ -1,0 +1,26 @@
+services:
+
+  #Voice Agent Service (Node server + Chromium on a virtual display)
+  voice_agent:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    image: espo-voice-agent:local
+    container_name: voice_agent
+    restart: unless-stopped
+    # All of .env goes to the app, so a new voice provider's keys need no change here.
+    env_file:
+      - .env
+    ports:
+      - "${DOCKER_APP_PORT:?set DOCKER_APP_PORT in .env}:3000"
+    volumes:
+        - ./:/app
+        - /app/node_modules
+    working_dir: /app
+    networks:
+      - voice-network
+
+#Docker Networks
+networks:
+  voice-network:
+    driver: bridge
