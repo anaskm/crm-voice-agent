@@ -16,8 +16,8 @@
       "image_build_context": ".",
       // Headed Chromium, the virtual display and VNC need about 4 GiB.
       "instance_type": "standard-1",
-      // One CRM browser, so one container, as locally.
-      "max_instances": 1
+      // One container per visitor (see worker/index.ts); at most 3 at once caps the cost.
+      "max_instances": 3
     }
   ],
   "durable_objects": {

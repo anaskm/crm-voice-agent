@@ -40,7 +40,7 @@ The same Docker image runs as a Cloudflare Container, behind a small Worker (`wo
 4. Open the `https://espo-voice-agent.<your-subdomain>.workers.dev` address that the deploy printed.
 
 - The container starts on the first request and sleeps 5 minutes after the last connection closes. An open conversation keeps it awake, so the server ends a conversation after 20 minutes without activity (no one speaks, no tool runs), paused ones included. After a cold start the page loads quickly, but the first conversation stays on "Connecting" while Chromium starts and logs into the CRM.
-- One conversation at a time, as locally. Anyone can open the link, so protect it with Cloudflare Access and set a budget limit in your voice provider's account.
+- Each visitor gets their own container (a cookie keeps them on it), at most 3 at once (`max_instances` in `wrangler.jsonc`). Each container runs one conversation, as locally. A new visitor's container starts cold. Anyone can open the link, so protect it with Cloudflare Access and set a budget limit in your voice provider's account.
 
 ## Try it
 
@@ -83,5 +83,3 @@ When the provider reports that the user started speaking, the server tells the b
 ## Notes
 
 - The agent keeps replies short. Before saving it asks whether you want a read-back, and it saves only after you say so.
-- The demo is shared and public. Other people can edit the same data, and it is reset from time to time.
-- Account search matches the start of the account name, as the CRM's own autocomplete does.

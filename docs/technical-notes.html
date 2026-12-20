@@ -100,7 +100,7 @@
       <tr><td>Server</td><td>Node.js, TypeScript (<code>tsx</code>), <code>ws</code></td><td>Conversation, tools, proxy</td></tr>
       <tr><td>Voice</td><td>OpenAI Realtime API, <code>gpt-realtime-2.1</code></td><td>Speech in/out, turn detection, tool calls</td></tr>
       <tr><td>Browser control</td><td>Playwright, headed Chromium (kiosk)</td><td>Reads and operates the CRM</td></tr>
-      <tr><td>Live view</td><td>Xvfb, x11vnc, noVNC</td><td>Streams the browser into the page</td></tr>
+      <tr><td>Live view</td><td>Xvfb, x11vnc, noVNC</td><td>Streams the browser into the page, view-only</td></tr>
       <tr><td>Front end</td><td>Plain HTML/JS, Web Audio worklets</td><td>Mic, playback, transcript</td></tr>
       <tr><td>Hosting</td><td>Docker; Cloudflare Workers + Containers</td><td>Local run and public URL, same image</td></tr>
     </tbody>
@@ -259,19 +259,17 @@
   <h2><span class="num">8</span>Deployment</h2>
   <ul>
     <li><strong>Local:</strong> <code>docker compose up --build</code>, settings in <code>.env</code>.</li>
-    <li><strong>Cloudflare:</strong> <code>npm run deploy</code> builds the same image into a Container behind a Worker; secrets via <code>wrangler secret bulk .env</code>. The container sleeps 5 minutes after the last connection.</li>
+    <li><strong>Cloudflare:</strong> <code>npm run deploy</code> builds the same image into a Container behind a Worker; secrets via <code>wrangler secret bulk .env</code>. Each visitor gets their own container, at most 3 at once; each sleeps 5 minutes after its last connection.</li>
     <li><strong>Hosted demo:</strong> <a href="https://espo-voice-agent.akm-6f4.workers.dev/">espo-voice-agent.akm-6f4.workers.dev</a>, available until 31 January 2027.</li>
   </ul>
 </section>
 
 <section>
   <h2><span class="num">9</span>Limitations</h2>
-  <p>Most of these come from building a demo against the provided CRM demo URL.</p>
   <ul>
-    <li>One conversation at a time, because there is one CRM browser.</li>
-    <li>The CRM demo is shared and public, and is reset from time to time.</li>
-    <li>Account search matches the start of the name, as the CRM's own autocomplete does.</li>
-    <li>On Cloudflare, the first conversation after a cold start waits while Chromium starts.</li>
+    <li>English only. Other languages need only an instruction change; the voice model supports them.</li>
+    <li>Contacts only: create, open, edit and remove contacts, and link or list accounts. Other CRM areas aren't supported.</li>
+    <li>On Cloudflare, a new visitor waits while their container and Chromium start.</li>
   </ul>
 </section>
 

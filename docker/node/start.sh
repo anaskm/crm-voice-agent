@@ -15,8 +15,9 @@ openbox &
 
 # Share the display over VNC, and serve noVNC so the control page can embed a live view.
 # -xrandr resize: when the screen changes size, x11vnc sends the new size to noVNC.
+# -viewonly: viewers can watch but not click or type, so they can't disturb the agent's actions.
 # Both listen only inside the container; the Node server passes /vnc/* to websockify (src/server.ts).
-x11vnc -display :99 -forever -shared -nopw -quiet -localhost -rfbport 5900 -xrandr resize &
+x11vnc -display :99 -forever -shared -nopw -quiet -localhost -rfbport 5900 -xrandr resize -viewonly &
 websockify --web /usr/share/novnc 127.0.0.1:6080 localhost:5900 &
 
 exec npm start
